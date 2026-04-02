@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Management Dashboard</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: monospace; background: #f0f0f0; padding: 16px; font-size: 14px; }
+h1 { font-size: 20px; margin-bottom: 12px; }
+#countdown-bar { background: #222; color: #fff; padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; }
+#countdown-bar span { font-size: 22px; font-weight: bold; color: #f90; }
+#goals-section { background: #fff; border: 2px solid #222; padding: 12px; margin-bottom: 16px; }
+#goals-section h2 { font-size: 14px; margin-bottom: 8px; text-transform: uppercase; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+#goals-list { list-style: none; }
+#goals-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+#goals-list li input[type=checkbox] { cursor: pointer; }
+#goals-list li label { cursor: pointer; flex: 1; }
+#goals-list li label.done { text-decoration: line-through; color: #999; }
+#goals-list li button.del-goal { background: none; border: none; cursor: pointer; color: #c00; font-size: 13px; padding: 0 4px; }
+#add-goal-row { display: flex; gap: 6px; margin-top: 8px; }
+#add-goal-row input { flex: 1; padding: 5px 8px; border: 1px solid #888; font-family: monospace; font-size: 13px; }
+#add-goal-row button { padding: 5px 12px; font-family: monospace; font-size: 13px; cursor: pointer; background: #222; color: #fff; border: none; }
+#board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.column { background: #fff; border: 2px solid #222; min-height: 400px; display: flex; flex-direction: column; }
+.col-header { background: #222; color: #fff; padding: 8px 12px; font-weight: bold; font-size: 13px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+.col-count { background: #555; border-radius: 10px; padding: 1px 7px; font-size: 11px; }
+.blocked-header { background: #900 !important; }
+.inprogress-header { background: #005f99 !important; }
+.done-header { background: #2a6b2a !important; }
+.task-list { flex: 1; padding: 8px; min-height: 60px; }
+.task-list.drag-over { background: #e8e8e8; outline: 2px dashed #555; }
+.task { background: #f9f9f9; border: 1px solid #aaa; padding: 8px 10px; margin-bottom: 6px; cursor: grab; }
+.task:hover { border-color: #333; }
+.task.dragging { opacity: 0.4; }
+.task-title { font-weight: bold; font-size: 13px; word-break: break-word; }
+.task-meta { font-size: 11px; color: #666; margin-top: 3px; }
+.task-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.task-actions button { font-size: 11px; padding: 2px 7px; cursor: pointer; font-family: monospace; border: 1px solid #aaa; background: #eee; }
+.task-actions button.del-btn { border-color: #c00; color: #c00; }
+.add-task-row { padding: 6px 8px; border-top: 1px solid #ccc; display: flex; gap: 4px; }
+.add-task-row input { flex: 1; padding: 4px 6px; font-family: monospace; font-size: 12px; border: 1px solid #999; }
+.add-task-row button { padding: 4px 10px; font-family: monospace; font-size: 12px; cursor: pointer; background: #222; color: #fff; border: none; white-space: nowrap; }
+#save-btn { margin-top: 16px; padding: 8px 20px; font-family: monospace; font-size: 14px; cursor: pointer; background: #2a6b2a; color: #fff; border: none; }
+#save-note { font-size: 11px; color: #555; margin-top: 6px; }
+@media (max-width: 900px) { #board { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 500px) { #board { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Project Dashboard</h1>
+<div id="countdown-bar">
+  <div>30-Day Sprint: <span id="days-left">--</span> days left</div>
+  <div id="deadline-label" style="font-size:12px;color:#ccc;"></div>
+</div>
+<div id="goals-section">
+  <h2>Weekly Goals</h2>
+  <ul id="goals-list"></ul>
+  <div id="add-goal-row">
+    <input type="text" id="goal-input" placeholder="Add a weekly goal..." />
+    <button onclick="addGoal()">+ Add Goal</button>
+  </div>
+</div>
+<div id="board">
+  <div class="column">
+    <div class="col-header">To Do <span class="col-count" id="count-todo">0</span></div>
+    <div class="task-list" id="list-todo"></div>
+    <div class="add-task-row"><input type="text" id="input-todo" placeholder="New task..." onkeydown="if(event.key==='Enter')addTask('todo')" /><button onclick="addTask('todo')">+ Add</button></div>
+  </div>
+  <div class="column">
+    <div class="col-header inprogress-header">In Progress <span class="col-count" id="count-inprogress">0</span></div>
+    <div class="task-list" id="list-inprogress"></div>
+    <div class="add-task-row"><input type="text" id="input-inprogress" placeholder="New task..." onkeydown="if(event.key==='Enter')addTask('inprogress')" /><button onclick="addTask('inprogress')">+ Add</button></div>
+  </div>
+  <div class="column">
+    <div class="col-header done-header">Done <span class="col-count" id="count-done">0</span></div>
+    <div class="task-list" id="list-done"></div>
+    <div class="add-task-row"><input type="text" id="input-done" placeholder="New task..." onkeydown="if(event.key==='Enter')addTask('done')" /><button onclick="addTask('done')">+ Add</button></div>
+  </div>
+  <div class="column">
+    <div class="col-header blocked-header">Blocked <span class="col-count" id="count-blocked">0</span></div>
+    <div class="task-list" id="list-blocked"></div>
+    <div class="add-task-row"><input type="text" id="input-blocked" placeholder="New task..." onkeydown="if(event.key==='Enter')addTask('blocked')" /><button onclick="addTask('blocked')">+ Add</button></div>
+  </div>
+</div>
+<button id="save-btn" onclick="saveData()">Save</button>
+<div id="save-note">Auto-saves to localStorage.</div>
+<script>
+(function(){
+var COLS=['todo','inprogress','done','blocked'];
+var COL_LABELS={todo:'To Do',inprogress:'In Progress',done:'Done',blocked:'Blocked'};
+var START=new Date('2026-04-01T00:00:00');
+var END=new Date(+START+30*86400000);
+function tick(){var d=Math.ceil((END-new Date())/86400000);document.getElementById('days-left').textContent=Math.max(0,d);document.getElementById('deadline-label').textContent='Deadline: '+END.toDateString();}
+tick();setInterval(tick,60000);
+var state={tasks:[],goals:[]};var dragId=null;
+function load(){try{var s=localStorage.getItem('pm-dash');if(s)state=JSON.parse(s);}catch(e){}}
+function save(){localStorage.setItem('pm-dash',JSON.stringify(state));var b=document.getElementById('save-btn');b.textContent='Saved!';setTimeout(function(){b.textContent='Save';},1500);}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function addTask(col){var inp=document.getElementById('input-'+col),t=inp.value.trim();if(!t)return;state.tasks.push({id:Date.now(),title:t,col:col,created:new Date().toLocaleDateString()});inp.value='';render();save();}
+function moveTask(id,col){var t=state.tasks.find(function(x){return x.id===id;});if(t){t.col=col;render();save();}}
+function delTask(id){state.tasks=state.tasks.filter(function(x){return x.id!==id;});render();save();}
+function render(){COLS.forEach(function(col){var list=document.getElementById('list-'+col);list.innerHTML='';var tasks=state.tasks.filter(function(t){return t.col===col;});document.getElementById('count-'+col).textContent=tasks.length;tasks.forEach(function(task){var div=document.createElement('div');div.className='task';div.draggable=true;var btns=COLS.filter(function(c){return c!==col;}).map(function(c){return '<button onclick="window._pm.move('+task.id+',''+c+'')">to '+COL_LABELS[c]+'</button>';}).join('');div.innerHTML='<div class="task-title">'+esc(task.title)+'</div><div class="task-meta">'+esc(task.created||'')+'</div><div class="task-actions">'+btns+'<button class="del-btn" onclick="window._pm.del('+task.id+')">Delete</button></div>';div.addEventListener('dragstart',function(e){dragId=task.id;div.classList.add('dragging');e.dataTransfer.effectAllowed='move';});div.addEventListener('dragend',function(){dragId=null;div.classList.remove('dragging');});list.appendChild(div);});list.addEventListener('dragover',function(e){e.preventDefault();list.classList.add('drag-over');});list.addEventListener('dragleave',function(){list.classList.remove('drag-over');});list.addEventListener('drop',function(e){e.preventDefault();list.classList.remove('drag-over');if(dragId)moveTask(dragId,col);});});}
+function addGoal(){var inp=document.getElementById('goal-input'),t=inp.value.trim();if(!t)return;state.goals.push({id:Date.now(),text:t,done:false});inp.value='';renderGoals();save();}
+function toggleGoal(id){var g=state.goals.find(function(x){return x.id===id;});if(g){g.done=!g.done;renderGoals();save();}}
+function delGoal(id){state.goals=state.goals.filter(function(x){return x.id!==id;});renderGoals();save();}
+function renderGoals(){var ul=document.getElementById('goals-list');ul.innerHTML='';state.goals.forEach(function(g){var li=document.createElement('li');li.innerHTML='<input type="checkbox" '+(g.done?'checked':'')+' onchange="window._pm.tg('+g.id+')" /><label class="'+(g.done?'done':'')+'">'+esc(g.text)+'</label><button class="del-goal" onclick="window._pm.dg('+g.id+')">x</button>';ul.appendChild(li);});}
+document.getElementById('goal-input').addEventListener('keydown',function(e){if(e.key==='Enter')addGoal();});
+window._pm={move:moveTask,del:delTask,tg:toggleGoal,dg:delGoal};
+load();render();renderGoals();
+})();
+</script>
+</body>
+</html>
